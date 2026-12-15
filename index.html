@@ -509,34 +509,29 @@
 
         const normalizeStr = (str) => String(str || '').toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, 'd').replace(/\s+/g, '').trim();
 
-        // Tách các phương án chấp nhận (ngăn cách bởi dấu /)
-        function splitAnswers(ans) {
-            return String(ans || '').split(/(?<=\s)\/|\/(?=\s)/).filter(Boolean);
+        const stripParen = (s) => s.replace(/\([^)]*\)/g, ' ');
+
+        function partEq(u, t) {
+            const nu = normalizeStr(u);
+            return [t, stripParen(t), t.replace(/[()]/g, '')].some(x => normalizeStr(x) === nu);
         }
 
-        // Tách các thành phần ngăn cách bởi dấu phẩy và sắp xếp theo thứ tự bảng chữ cái
-        function normalizeCommaSet(str) {
-            return str.split(',')
-                      .map(s => normalizeStr(s))
-                      .filter(Boolean)
-                      .sort()
-                      .join(',');
-        }
-
-        // Hàm kiểm tra đáp án thông minh (chấp nhận đảo thứ tự khi có dấu phẩy)
         function checkAnswer(userAns, ans) {
-            const uRaw = String(userAns || '').trim();
-            if (!uRaw) return false;
-
-            const possibleAnswers = splitAnswers(ans);
-
-            return possibleAnswers.some(targetAns => {
-                // Nếu đáp án có chứa dấu phẩy (so sánh tập hợp không phụ thuộc thứ tự)
-                if (targetAns.includes(',') && uRaw.includes(',')) {
-                    return normalizeCommaSet(uRaw) === normalizeCommaSet(targetAns);
-                }
-                // So sánh chuỗi chuẩn hóa thông thường
-                return normalizeStr(uRaw) === normalizeStr(targetAns);
+            const u = String(userAns || '').trim();
+            if (!u) return false;
+            const alts = String(ans || '').split(/\||(?<=\s)\/|\/(?=\s)/).map(s => s.trim()).filter(Boolean);
+            const uParts = u.split(/[+,;]/).map(s => s.trim()).filter(Boolean);
+            return alts.some(alt => {
+                const clean = alt.replace(/~/g, '');
+                if (partEq(u, clean)) return true;
+                const tParts = clean.split(/[+,;]/).map(s => s.trim()).filter(Boolean);
+                if (tParts.length < 2 || tParts.length !== uParts.length) return false;
+                const used = new Set();
+                return tParts.every(t => {
+                    const i = uParts.findIndex((p, k) => !used.has(k) && partEq(p, t));
+                    if (i < 0) return false;
+                    used.add(i); return true;
+                });
             });
         }
 
@@ -1151,5 +1146,162 @@
             submitScore('vd', vdScore);
         }
     </script>
+
+<style>
+    body {
+        background:
+            radial-gradient(1100px 560px at 8% -10%, #dbeafe 0, transparent 60%),
+            radial-gradient(900px 480px at 100% 0, #ede9fe 0, transparent 55%),
+            #f8fafc;
+        background-attachment: fixed;
+    }
+    header.sticky { background: rgba(255,255,255,.82); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(148,163,184,.25); box-shadow: 0 6px 24px -14px rgba(30,58,138,.35); }
+    .bg-white.rounded-2xl, .bg-white.rounded-3xl { border-color: rgba(148,163,184,.22); box-shadow: 0 14px 34px -18px rgba(30,58,138,.35); }
+    .gradient-bg { background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 45%, #2563eb 100%); position: relative; overflow: hidden; }
+    .gradient-bg::after { content: ""; position: absolute; width: 340px; height: 340px; right: -90px; top: -120px; border-radius: 50%; background: radial-gradient(circle, rgba(250,204,21,.35), transparent 65%); pointer-events: none; }
+    button { transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease; }
+    button:active { transform: scale(.97); }
+    .group:hover { border-color: #818cf8; }
+    input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 4px rgba(99,102,241,.18); border-color: #6366f1 !important; }
+    #kd-timer-bar { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+    #vd-timer-bar { background: linear-gradient(90deg, #6366f1, #8b5cf6); }
+    #kd-question-text, #vd-question-text { font-size: 1.35rem; line-height: 1.5; }
+    tbody tr { transition: background-color .15s; }
+
+    /* Rank / chim chăm chỉ */
+    @keyframes bob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
+    @keyframes popIn { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.8); } 15%,85% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -14px) scale(.95); } }
+    .bird { display: inline-block; animation: bob 2.2s ease-in-out infinite; filter: drop-shadow(0 8px 8px rgba(30,58,138,.25)); }
+    .bird.sad { animation: none; filter: grayscale(.85) drop-shadow(0 6px 6px rgba(0,0,0,.15)); }
+    .xp-track { background: #e2e8f0; border-radius: 999px; height: 12px; overflow: hidden; }
+    .xp-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #facc15, #f97316); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+    .ladder span { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 12px; background: #f1f5f9; font-size: 1.25rem; }
+    .ladder span.on { background: #fef3c7; box-shadow: 0 0 0 2px #fbbf24 inset; }
+    .ladder span.off { filter: grayscale(1); opacity: .4; }
+    #xp-pop { position: fixed; left: 50%; bottom: 84px; z-index: 300; animation: popIn 3.2s ease both; }
+</style>
+
+<script type="module">
+    import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const app = getApp(), auth = getAuth(app), db = getFirestore(app);
+    const $ = (id) => document.getElementById(id);
+
+    // [mốc XP, biểu tượng, tên hạng]
+    const RANKS = [
+        [0, '🥚', 'Trứng Vàng'], [100, '🐣', 'Chim Non'], [300, '🐥', 'Chim Sẻ'], [700, '🐦', 'Chim Én'],
+        [1500, '🦉', 'Cú Thông Thái'], [3000, '🦅', 'Đại Bàng'], [6000, '🦚', 'Phượng Hoàng']
+    ];
+    const rankIdx = (xp) => RANKS.reduce((k, r, i) => xp >= r[0] ? i : k, 0);
+    const dayKey = (ms = Date.now()) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+
+    let me = null;
+
+    // Số ngày chuỗi đang còn hiệu lực (mất nếu bỏ lỡ hôm qua)
+    function liveStreak() {
+        if (!me) return 0;
+        const t = dayKey(), y = dayKey(Date.now() - 864e5);
+        return (me.lastDay === t || me.lastDay === y) ? me.streak : 0;
+    }
+
+    function render() {
+        if (!me) return;
+        const i = rankIdx(me.xp), [, icon, name] = RANKS[i], next = RANKS[i + 1];
+        const pct = next ? Math.round((me.xp - RANKS[i][0]) / (next[0] - RANKS[i][0]) * 100) : 100;
+        const played = me.lastDay === dayKey(), streak = liveStreak();
+        const mood = played ? ['Chim no rồi! Mai quay lại nhé 🌾', 'Hôm nay bạn chăm lắm 👏', 'Giữ chuỗi này nha 🔥'][me.xp % 3]
+                            : (streak ? `Chim đói rồi! Chơi 1 ván để giữ chuỗi ${streak} ngày 🍞` : 'Chơi 1 ván để cho chim ăn nào 🍞');
+
+        // Chip trên header
+        let chip = $('rank-chip');
+        if (!chip) {
+            chip = document.createElement('div'); chip.id = 'rank-chip';
+            chip.className = 'hidden sm:flex items-center space-x-2 mr-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800';
+            $('user-section').parentNode.insertBefore(chip, $('user-section'));
+        }
+        chip.innerHTML = `<span class="text-base">${icon}</span><span>${name}</span><span class="text-orange-500">🔥${streak}</span>`;
+
+        // Thẻ rank trên trang chủ
+        const home = $('page-home');
+        let card = $('rank-card');
+        if (!card) { card = document.createElement('div'); card.id = 'rank-card'; home.prepend(card); }
+        card.className = 'bg-white rounded-2xl p-5 border shadow-md flex flex-col sm:flex-row gap-5 items-center';
+        card.innerHTML = `
+            <div class="text-center shrink-0 w-32">
+                <div class="text-7xl leading-none ${played ? '' : 'sad'} bird">${icon}</div>
+                <div class="mt-2 text-sm font-black text-slate-800">${name}</div>
+            </div>
+            <div class="flex-1 w-full space-y-3 min-w-0">
+                <div class="bg-amber-50 border border-amber-200 text-amber-900 text-sm font-semibold rounded-xl px-4 py-2">💬 ${mood}</div>
+                <div>
+                    <div class="flex justify-between text-xs font-bold text-slate-500 mb-1">
+                        <span>${me.xp} XP</span><span>${next ? 'Lên ' + next[2] + ': ' + next[0] + ' XP' : 'Hạng cao nhất 🎉'}</span>
+                    </div>
+                    <div class="xp-track"><div class="xp-fill" style="width:${pct}%"></div></div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="ladder flex gap-1.5">${RANKS.map((r, k) => `<span class="${k === i ? 'on' : k < i ? '' : 'off'}" title="${r[2]}">${r[1]}</span>`).join('')}</div>
+                    <div class="text-right text-xs font-bold text-slate-500">
+                        <div class="text-lg font-black text-orange-500">🔥 ${streak} ngày</div>
+                        <div>${played ? '✅ Đã học hôm nay' : '⏳ Chưa học hôm nay'}</div>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    function pop(text) {
+        document.getElementById('xp-pop')?.remove();
+        const el = document.createElement('div');
+        el.id = 'xp-pop';
+        el.className = 'bg-slate-900 text-white text-sm font-bold px-5 py-3 rounded-2xl shadow-2xl text-center whitespace-pre-line';
+        el.innerText = text;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 3300);
+    }
+
+    // Cộng XP sau mỗi ván: điểm ván + 10 chuyên cần + thưởng chuỗi ngày (lần đầu trong ngày)
+    async function award(score) {
+        if (!me) return;
+        const today = dayKey(), before = rankIdx(me.xp);
+        let bonus = 0;
+        if (me.lastDay !== today) {
+            me.streak = (me.lastDay === dayKey(Date.now() - 864e5)) ? me.streak + 1 : 1;
+            bonus = 5 * Math.min(me.streak, 7);
+            me.lastDay = today;
+            me.best = Math.max(me.best, me.streak);
+        }
+        const gain = Math.max(0, score) + 10 + bonus;
+        me.xp += gain;
+        render();
+        const after = rankIdx(me.xp);
+        pop(`+${gain} XP${bonus ? `  (thưởng chuỗi +${bonus})` : ''}` + (after > before ? `
+🎉 Thăng hạng: ${RANKS[after][1]} ${RANKS[after][2]}!` : ''));
+        try { await updateDoc(doc(db, 'users', me.uid), { xp: me.xp, streak: me.streak, lastDay: me.lastDay, bestStreak: me.best }); }
+        catch (e) { console.warn('Không lưu được XP', e); }
+    }
+
+    onAuthStateChanged(auth, async (u) => {
+        if (!u) { me = null; $('rank-chip')?.remove(); $('rank-card')?.remove(); return; }
+        let d = {};
+        try { const s = await getDoc(doc(db, 'users', u.uid)); if (s.exists()) d = s.data(); } catch (e) { }
+        me = { uid: u.uid, xp: d.xp || 0, streak: d.streak || 0, lastDay: d.lastDay || '', best: d.bestStreak || 0 };
+        render();
+    });
+
+    // Mỗi khi trang kết quả được ghi điểm => tính XP (không cần sửa code cũ)
+    for (const id of ['kd-final-score', 'vd-final-score']) {
+        new MutationObserver(() => award(parseInt($(id).innerText) || 0))
+            .observe($(id), { childList: true, characterData: true, subtree: true });
+    }
+
+    // Huy chương cho top 3 bảng xếp hạng
+    new MutationObserver(() => {
+        document.querySelectorAll('#lb-tbody tr td:first-child').forEach((td, i) => {
+            if (i < 3 && td.textContent.startsWith('#')) td.textContent = ['🥇', '🥈', '🥉'][i];
+        });
+    }).observe($('lb-tbody'), { childList: true });
+</script>
 </body>
 </html>
